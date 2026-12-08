@@ -3,6 +3,9 @@
 #### 介绍
 《辰光Agent平台》是企业内部整合、管理各种大模型与Agent的基础平台
 
+> Windows 本地一键启动（SQLite + fakeredis，无需 Docker）：双击根目录 `start.bat`。
+> 环境要求、常见问题与自检清单见 [docs/deployment/项目启动说明书.md](docs/deployment/项目启动说明书.md)。
+
 #### 软件架构
 软件架构说明
 

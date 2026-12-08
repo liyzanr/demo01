@@ -1,0 +1,4 @@
+# Windows 批处理脚本必须使用 CRLF 换行；start.bat 还要求 GBK 编码，
+# 这两点缺失会导致 CMD 解析错乱或中文乱码。
+*.bat text eol=crlf
+*.cmd text eol=crlf
