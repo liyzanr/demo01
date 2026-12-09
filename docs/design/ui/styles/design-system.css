@@ -1,0 +1,221 @@
+/* 辰光 Agent — 统一设计系统（加载在页面 CSS 之后） */
+:root {
+  color-scheme: light;
+  --sidebar-dark: #2C3E50;
+  --sidebar-text: #D8E1E6;
+  --sidebar-active: #EFA47F;
+  --main-bg: #F5F5F5;
+  --card: #FFFFFF;
+  --border: #DDE5E8;
+  --text: #1F2D3A;
+  --text-muted: #5F6F7A;
+  --accent: #A95A36;
+  --accent-light: #F6E1D6;
+  --success: #0F6B5A;
+  --warning: #A96F1F;
+  --danger: #C13535;
+  --radius-lg: 6px;
+  --radius-md: 5px;
+  --radius-sm: 3px;
+  --font-ui: "Inter", "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-display: "Playfair Display", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+html { background: var(--main-bg); }
+body {
+  font-family: var(--font-ui);
+  background: var(--main-bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--accent-light); color: var(--text); }
+
+/* 品牌与页面标题：只在这里使用衬线，形成编辑感 */
+.sidebar-header .logo,
+.page h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+.sidebar-header .logo { font-size: 19px; }
+.page h1 { font-size: 30px; line-height: 1.2; }
+.page .subtitle { max-width: 72ch; }
+
+/* 数据与编号使用等宽数字，便于表格对齐 */
+.stat .value,
+.font-mono,
+code,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 侧边栏：深墨蓝底，晨光色整块标记当前页 */
+.sidebar { background: var(--sidebar-dark); }
+.sidebar-header { border-bottom-color: rgba(255, 255, 255, 0.12); }
+.sidebar-header .icon { fill: var(--sidebar-active); }
+.sidebar-nav a { border-radius: var(--radius-md); }
+.sidebar-nav a:hover { background: #354A5F; }
+.sidebar-nav a.active {
+  background: var(--sidebar-active);
+  color: #2C3E50;
+  font-weight: 650;
+}
+.sidebar-nav a.active .icon { fill: #2C3E50; }
+.sidebar-user { border-top-color: rgba(255, 255, 255, 0.12); }
+.sidebar-user .avatar { background: var(--accent-light); color: var(--accent); }
+
+/* 小标题不做全大写；靠字重与字距建立层级 */
+.group-title {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 600;
+  color: #93A3AE;
+}
+.stat .label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* KPI 带：一条暖铜细线标记整组指标，而不是给每张卡上色 */
+.stats {
+  border-top: 2px solid var(--accent);
+  padding-top: 14px;
+}
+.stat { border-radius: var(--radius-lg); }
+.stat .value { font-weight: 700; letter-spacing: -0.01em; }
+.stat .trend.up { color: var(--success); }
+.stat .trend.down { color: var(--danger); }
+
+/* 表格：更安静的表头，细线分隔 */
+.table-card { border-radius: var(--radius-lg); }
+.table-card thead th,
+table thead th {
+  background: #F7F9F8;
+  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* 主按钮统一暖铜；危险按钮仍由页面自身样式控制 */
+.btn.primary,
+.btn-primary,
+.actions button.primary,
+button.primary {
+  background: var(--accent);
+  color: #FFFFFF;
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  font-weight: 600;
+}
+.btn.primary:hover,
+.btn-primary:hover,
+.actions button.primary:hover,
+button.primary:hover {
+  background: #8F4A2C;
+  color: #FFFFFF;
+}
+
+/* 行内操作保持安静：emoji 图标不放在深色底上 */
+.actions button { font-size: 14px; }
+.actions button:hover { background: var(--accent-light); }
+.actions button.primary {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.actions button.primary:hover {
+  background: #EFD1C1;
+  color: var(--accent);
+}
+
+/* 键盘可达性 */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 尊重减少动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 响应式：KPI 两列 → 侧边栏图标栏 → 单列 + 表格横向滚动 */
+@media (max-width: 1100px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .sidebar { width: 72px; }
+  .sidebar-header { padding: 0 16px; justify-content: center; }
+  .sidebar-header .logo { font-size: 0; }
+  .sidebar-header .logo .icon,
+  .sidebar-header .icon { margin: 0; }
+  .sidebar-nav { padding: 12px 8px; }
+  .sidebar-nav a {
+    font-size: 0;
+    justify-content: center;
+    padding: 12px 0;
+    margin: 2px 6px;
+  }
+  .sidebar-nav a .icon,
+  .sidebar-nav a svg { margin: 0; width: 18px; height: 18px; }
+  .group-title { display: none; }
+  .sidebar-user { justify-content: center; padding: 0; }
+  .sidebar-user .meta { display: none; }
+  .header { padding: 0 16px; }
+  .content { padding: 16px; }
+}
+
+@media (max-width: 720px) {
+  .stats { grid-template-columns: 1fr; }
+  .page h1 { font-size: 26px; }
+  .table-card { overflow-x: auto; }
+  .table-card table { min-width: 720px; }
+}
+
+/* 由原内联样式抽取的语义工具类 */
+.text-muted { color: var(--text-muted); }
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.text-danger { color: var(--danger); }
+.text-meta { font-size: 12px; color: var(--text-muted); }
+.text-small { font-size: 12px; }
+.is-mono { font-family: var(--font-mono); }
+.font-semibold { font-weight: 600; }
+.badge-gap { margin-right: 4px; }
+.badge-tight { margin: 1px; }
+.toolbar-row { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.actions-danger { color: var(--danger); }
+
+/* 移动端工具栏：搜索/筛选/主按钮纵向排布，避免溢出 */
+@media (max-width: 720px) {
+  .toolbar,
+  .table-card .toolbar { flex-wrap: wrap; gap: 10px; }
+  .toolbar .left,
+  .table-card .toolbar .left { width: 100%; flex-wrap: wrap; }
+  .toolbar input,
+  .toolbar select,
+  .table-card .toolbar input,
+  .table-card .toolbar select { width: 100%; min-width: 0; }
+  .toolbar > button,
+  .toolbar .btn-primary,
+  .toolbar .btn-outline { width: 100%; justify-content: center; }
+}

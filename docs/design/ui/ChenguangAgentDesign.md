@@ -1,5 +1,7 @@
 # 辰光 Agent 设计原型与文档
 
+> **重构产出（2026-12-09）**：9 个页面已拆分独立 CSS/JS，统一使用 `styles/design-system.css`，并输出全页截图。详见 [README.md](README.md) 与 [DESIGN_PLAN.md](DESIGN_PLAN.md)；本文件保留原有设计说明。
+
 > 本设计针对 **辰光 Agent**——企业级智能 Agent 管理平台。核心目标是
 > 
 > * **辨识性**：打破通用 SaaS 卡片风格，提供与业务高度契合的视觉体验。
@@ -12,8 +14,8 @@
 
 | 维度 | 设计决策 | 备注 |
 |------|----------|------|
-| 颜色 | 原色：#2C3E50（深蓝灰）<br>强调：#EFA47F（暖金）<br>辅助：#1ABC9C（薄荷绿）<br>中性：#F5F5F5（极浅灰）<br>衬线：#D7393B（余烬红） | 与官方品牌色一致，强调专业与活力。
-| 字体 | 主体：Inter（sans‑serif）<br>标题/强调：Playfair Display（serif） | Inter 提供可读性，Playfair Display 为视觉高端，二者组合避免“全无衬线”或“全无无衬线”。 |
+| 颜色 | 原色：#2C3E50（墨蓝）<br>强调：#EFA47F（晨光，侧栏激活）/ #A95A36（暖铜，主按钮）<br>辅助：#1ABC9C（薄荷绿）<br>中性：#F5F5F5（纸灰）<br>余烬：#D7393B（异常/删除）<br>次级文字：#5F6F7A | 与官方品牌色一致，强调专业与活力。
+| 字体 | 界面：Inter（回退 Segoe UI / Microsoft YaHei）<br>标题/品牌：Playfair Display（回退 Noto Serif SC / Songti SC / Georgia）<br>数据：JetBrains Mono / Cascadia Code | Inter 提供可读性，Playfair Display 为视觉高端，二者组合避免“全无衬线”或“全无无衬线”。 |
 | 排版 | 统一 16px 基础字号，行高 1.5；标题采用 32px + 1.2 行高；主内容 18px。 | 满足 80 字符以内的行长约束 |
 | 版式 | 侧边栏：狭窄 240px，主区内容自适应；桌面 12‑栅格；移动 4‑栅格。 | 侧边栏保持导航可见，移动端以卡片垂直堆叠。
 | 组件 | 卡片：有阴影，圆角 4px，内部 16px padding。
