@@ -48,6 +48,12 @@
 
 提交为单行中文摘要（如 "知识库文件上传完成"、"rbac 模块基础功能完成"）。分支命名 `Feat_xxx`；PR 流程：Fork → 功能分支 → 提交 → 创建 PR。
 
+### 文档交付流程（强制）
+
+- 生成 **V2 PRD、设计计划等交付文档**后，**必须先进行自动 Review**（独立审查并修订），再交由用户审核；**审核通过后方可提交本地 git 仓库**。
+- 本地仓库的**提交消息必须由用户指定**，助手不得自行拟定。
+- 本地仓库提交结束后，必须推送到远程仓库：`https://github.com/liyzanr/demo01.git`（remote 名 `github`，分支 `master`）。
+
 ## 环境与配置
 
 - 复制 `.env.example` → `.env`；设置经 `BaseSettings` 加载，`core/config.py:get_settings()` 为 `lru_cache` 单例
