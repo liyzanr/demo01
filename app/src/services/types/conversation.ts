@@ -1,14 +1,16 @@
 export interface Conversation {
+  [key: string]: unknown
   id: string
   agentId: string
   agentName: string
   userId: string
-  status: 'active' | 'completed' | 'error'
+  userName?: string
+  status: 'active' | 'completed' | 'error' | 'failed'
   turnCount: number
-  totalTokens: number
-  totalCost: number
-  totalDuration: number
-  satisfaction?: 'positive' | 'negative' | null
+  totalTokens?: number
+  totalCost?: number
+  totalDuration?: number
+  satisfaction?: 'positive' | 'negative' | number | null
   startedAt: string
   endedAt?: string
 }
@@ -19,7 +21,10 @@ export interface ConversationDetail extends Conversation {
 }
 
 export interface ConversationTurn {
+  [key: string]: unknown
   id: string
+  conversationId?: string
+  tokenCount?: number
   role: 'user' | 'assistant'
   content: string
   timestamp: string
@@ -35,10 +40,13 @@ export interface TurnTrace {
 }
 
 export interface TraceStep {
-  type: 'receive' | 'retrieval' | 'tool_call' | 'prompt_build' | 'llm_call' | 'response'
+  [key: string]: unknown
+  id?: string
+  turnId?: string
+  type: 'receive' | 'retrieval' | 'tool_call' | 'prompt_build' | 'llm_call' | 'response' | string
   name: string
   duration: number
-  detail: Record<string, unknown>
+  detail?: Record<string, unknown>
 }
 
 export interface ConversationAnnotation {

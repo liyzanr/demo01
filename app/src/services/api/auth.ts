@@ -1,5 +1,6 @@
 import { API_BASE } from '../config'
-import { tokenStorage } from './client'
+import { apiClient, tokenStorage } from './client'
+import type { CurrentUser, MenuNode } from '@/types/permission'
 
 export interface LoginRequest {
   username: string
@@ -11,6 +12,7 @@ export interface LoginRequest {
 export interface TokenResponse {
   access_token: string
   token_type: string
+  expires_in?: number
 }
 
 export interface CaptchaResponse {
@@ -53,9 +55,25 @@ export const apiAuthService = {
     return result
   },
 
-  logout() {
-    tokenStorage.remove()
-    localStorage.removeItem('user')
+  /** 当前用户 + 角色 + 权限码 */
+  async getMe(): Promise<CurrentUser> {
+    return apiClient.get<CurrentUser>('/auth/me')
+  },
+
+  /** 当前用户可见菜单树 */
+  async getMenus(): Promise<MenuNode[]> {
+    return apiClient.get<MenuNode[]>('/auth/me/menus')
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await apiClient.post('/auth/logout')
+    } catch {
+      // 服务端无状态，失败不影响本地登出
+    } finally {
+      tokenStorage.remove()
+      localStorage.removeItem('user')
+    }
   },
 
   isLoggedIn(): boolean {

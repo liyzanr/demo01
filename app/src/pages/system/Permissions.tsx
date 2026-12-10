@@ -13,6 +13,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import Pagination from '@/components/Pagination'
+import Permission from '@/components/Permission'
+import type { PermissionNode } from '@/types/permission'
 import { USE_MOCK } from '@/services/config'
 import { apiSystemService } from '@/services/api/system'
 import type { BackendPermission } from '@/services/api/system'
@@ -120,6 +122,60 @@ function PermissionFormDialog({ open, perm, onClose, onSaved }: {
   )
 }
 
+// ---- 权限树 ----
+function PermissionTreeView({ nodes, depth = 0, onToggle, onEdit, onDelete }: {
+  nodes: PermissionNode[]
+  depth?: number
+  onToggle: (node: PermissionNode) => void
+  onEdit: (node: PermissionNode) => void
+  onDelete: (node: PermissionNode) => void
+}) {
+  return (
+    <div className="space-y-1">
+      {nodes.map((n) => (
+        <div key={n.code}>
+          <div
+            className="flex items-center gap-2 py-1.5 border-b border-gray-50"
+            style={{ paddingLeft: depth * 20 }}
+          >
+            <span className="text-xs text-gray-400 w-8">{n.type === 'menu' ? '菜单' : '按钮'}</span>
+            <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{n.code}</code>
+            <span className="text-sm">{n.name}</span>
+            {n.legacy && <Badge variant="outline">兼容</Badge>}
+            <Badge variant={n.status ? 'default' : 'secondary'}>{n.status ? '启用' : '停用'}</Badge>
+            <span className="ml-auto flex items-center gap-2">
+              <Permission code="system:permission:update">
+                <Button variant="ghost" size="sm" onClick={() => onToggle(n)}>
+                  {n.status ? '停用' : '启用'}
+                </Button>
+              </Permission>
+              <Permission code="system:permission:update">
+                <Button variant="ghost" size="sm" title="编辑" onClick={() => onEdit(n)}>
+                  <Edit className="h-4 w-4" />
+                </Button>
+              </Permission>
+              <Permission code="system:permission:delete">
+                <Button variant="ghost" size="sm" title="删除" onClick={() => onDelete(n)}>
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </Button>
+              </Permission>
+            </span>
+          </div>
+          {n.children.length > 0 && (
+            <PermissionTreeView
+              nodes={n.children}
+              depth={depth + 1}
+              onToggle={onToggle}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ---- 主页面 ----
 export default function SystemPermissions() {
   const [perms, setPerms] = useState<BackendPermission[]>([])
@@ -127,6 +183,12 @@ export default function SystemPermissions() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+
+  const [viewMode, setViewMode] = useState<'tree' | 'list'>('tree')
+  const [includeDisabled, setIncludeDisabled] = useState(true)
+  const [tree, setTree] = useState<PermissionNode[]>([])
+  const [treeLoading, setTreeLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
   const [editPerm, setEditPerm] = useState<BackendPermission | null>(null)
@@ -138,20 +200,56 @@ export default function SystemPermissions() {
     try {
       if (USE_MOCK) {
         const res = await mockSystemService.getPermissionsPaged({ page, pageSize: PAGE_SIZE, keyword: search || undefined })
-        setPerms(res.data as BackendPermission[])
+        setPerms(res.data as unknown as BackendPermission[])
         setTotal(res.total)
       } else {
         const res = await apiSystemService.searchPermissions({ page, page_size: PAGE_SIZE, keyword: search || undefined })
         setPerms(res.items)
         setTotal(res.total)
       }
-    } catch (err) { console.error(err) }
+    } catch (err) { setErrorMsg(err instanceof Error ? err.message : '权限列表加载失败') }
     finally { setLoading(false) }
   }, [page, search])
 
   useEffect(() => { load() }, [load])
 
+  const loadTree = useCallback(async () => {
+    setTreeLoading(true)
+    try {
+      const data = USE_MOCK
+        ? await mockSystemService.getPermissionTree(includeDisabled)
+        : await apiSystemService.getPermissionTree(includeDisabled)
+      setTree(data as PermissionNode[])
+      setErrorMsg('')
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '权限树加载失败')
+    }
+    finally { setTreeLoading(false) }
+  }, [includeDisabled])
+
+  useEffect(() => { void loadTree() }, [loadTree])
+
   const handleSearch = (v: string) => { setSearch(v); setPage(1) }
+
+  const handleToggleStatus = async (node: PermissionNode) => {
+    try {
+      if (USE_MOCK) await mockSystemService.updatePermission(String(node.id), { status: !node.status })
+      else await apiSystemService.updatePermission(node.id, { status: !node.status })
+      await loadTree()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '更新权限状态失败')
+    }
+  }
+
+  const handleEditNode = (node: PermissionNode) => {
+    setEditPerm({ id: node.id, code: node.code, name: node.name, description: null })
+    setFormOpen(true)
+  }
+
+  const handleDeleteNode = (node: PermissionNode) => {
+    setDeleteTarget({ id: node.id, code: node.code, name: node.name, description: null })
+    setDeleteOpen(true)
+  }
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -177,9 +275,11 @@ export default function SystemPermissions() {
           <h1 className="text-3xl font-bold">权限管理</h1>
           <p className="text-muted-foreground mt-1">管理系统权限项，分配给角色使用</p>
         </div>
-        <Button onClick={() => { setEditPerm(null); setFormOpen(true) }}>
-          <Plus className="h-4 w-4 mr-2" />创建权限
-        </Button>
+        <Permission code="system:permission:create">
+          <Button onClick={() => { setEditPerm(null); setFormOpen(true) }}>
+            <Plus className="h-4 w-4 mr-2" />创建权限
+          </Button>
+        </Permission>
       </div>
 
       {/* 统计卡片 */}
@@ -198,15 +298,47 @@ export default function SystemPermissions() {
         ))}
       </div>
 
+      {errorMsg && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          {errorMsg}
+        </div>
+      )}
+
       <Card>
         <CardHeader>
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="搜索权限编码、名称..." value={search}
-              onChange={e => handleSearch(e.target.value)} className="pl-9" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative max-w-sm flex-1 min-w-[220px]">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="搜索权限编码、名称..." value={search}
+                onChange={e => handleSearch(e.target.value)} className="pl-9" />
+            </div>
+            <Button variant={viewMode === 'tree' ? 'default' : 'outline'} size="sm"
+              onClick={() => setViewMode(viewMode === 'tree' ? 'list' : 'tree')}>
+              {viewMode === 'tree' ? '列表视图' : '树形视图'}
+            </Button>
+            {viewMode === 'tree' && (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                <input type="checkbox" checked={includeDisabled}
+                  onChange={e => setIncludeDisabled(e.target.checked)} />
+                显示停用项
+              </label>
+            )}
           </div>
         </CardHeader>
         <CardContent>
+          {viewMode === 'tree' ? (
+            treeLoading ? (
+              <p className="py-8 text-center text-muted-foreground">权限树加载中...</p>
+            ) : (
+              <PermissionTreeView
+                nodes={tree}
+                onToggle={handleToggleStatus}
+                onEdit={handleEditNode}
+                onDelete={handleDeleteNode}
+              />
+            )
+          ) : (
+          <>
           <Table>
             <TableHeader>
               <TableRow>
@@ -234,14 +366,18 @@ export default function SystemPermissions() {
                   <TableCell className="text-muted-foreground text-sm">{p.description || '-'}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" title="编辑"
-                        onClick={() => { setEditPerm(p); setFormOpen(true) }}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(p); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      <Permission code="system:permission:update">
+                        <Button variant="ghost" size="sm" title="编辑"
+                          onClick={() => { setEditPerm(p); setFormOpen(true) }}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </Permission>
+                      <Permission code="system:permission:delete">
+                        <Button variant="ghost" size="sm" title="删除"
+                          onClick={() => { setDeleteTarget(p); setDeleteOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </Permission>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -249,6 +385,8 @@ export default function SystemPermissions() {
             </TableBody>
           </Table>
           <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
+          </>
+          )}
         </CardContent>
       </Card>
 

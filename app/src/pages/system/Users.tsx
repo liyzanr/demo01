@@ -13,6 +13,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import Pagination from '@/components/Pagination'
+import Permission from '@/components/Permission'
+import { usePermission } from '@/contexts/PermissionContext'
 import { USE_MOCK } from '@/services/config'
 import { apiSystemService } from '@/services/api/system'
 import type { BackendUser, BackendRole } from '@/services/api/system'
@@ -94,6 +96,7 @@ function AssignRolesDialog({ open, userId, onClose, onSaved }: {
   const [allRoles, setAllRoles] = useState<BackendRole[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [loading, setLoading] = useState(false)
+  const { isSuperuser } = usePermission()
 
   useEffect(() => {
     if (!open || !userId) return
@@ -118,7 +121,7 @@ function AssignRolesDialog({ open, userId, onClose, onSaved }: {
         <CardHeader><CardTitle>分配角色</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-2 max-h-60 overflow-y-auto mb-4">
-            {allRoles.map(r => (
+            {allRoles.filter(r => isSuperuser || r.code !== 'admin').map(r => (
               <label key={r.id} className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={selectedIds.includes(r.id)} onChange={() => toggle(r.id)} />
                 <span>{r.name}</span>
@@ -143,6 +146,7 @@ export default function SystemUsers() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [errorMsg, setErrorMsg] = useState('')
 
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -162,8 +166,9 @@ export default function SystemUsers() {
         setUsers(res.items.map(toRow))
         setTotal(res.total)
       }
-    } catch (err) { console.error(err) }
-    finally { setLoading(false) }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '用户列表加载失败')
+    } finally { setLoading(false) }
   }, [page, search])
 
   useEffect(() => { load() }, [load])
@@ -176,9 +181,10 @@ export default function SystemUsers() {
     try {
       if (USE_MOCK) await mockSystemService.deleteUser(String(deleteTarget.id))
       else await apiSystemService.deleteUser(deleteTarget.id as number)
-      load()
-    } catch (err) { console.error(err) }
-    finally { setDeleteOpen(false); setDeleteTarget(null) }
+      await load()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '删除用户失败')
+    } finally { setDeleteOpen(false); setDeleteTarget(null) }
   }
 
   const activeCount = users.filter(u => u.isActive).length
@@ -190,10 +196,18 @@ export default function SystemUsers() {
           <h1 className="text-3xl font-bold">用户管理</h1>
           <p className="text-muted-foreground mt-1">管理系统用户账号</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />添加用户
-        </Button>
+        <Permission code="system:user:create">
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />添加用户
+          </Button>
+        </Permission>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
@@ -247,15 +261,19 @@ export default function SystemUsers() {
                   <TableCell>
                     <div className="flex items-center gap-1">
                       {!USE_MOCK && (
-                        <Button variant="ghost" size="sm" title="分配角色"
-                          onClick={() => { setAssignUserId(u.id as number); setAssignOpen(true) }}>
-                          <ShieldCheck className="h-4 w-4" />
-                        </Button>
+                        <Permission code="system:user:assign-role">
+                          <Button variant="ghost" size="sm" title="分配角色"
+                            onClick={() => { setAssignUserId(u.id as number); setAssignOpen(true) }}>
+                            <ShieldCheck className="h-4 w-4" />
+                          </Button>
+                        </Permission>
                       )}
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(u); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      <Permission code="system:user:delete">
+                        <Button variant="ghost" size="sm" title="删除"
+                          onClick={() => { setDeleteTarget(u); setDeleteOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </Permission>
                     </div>
                   </TableCell>
                 </TableRow>

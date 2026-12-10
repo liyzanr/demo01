@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import type { PermissionNode } from '@/types/permission'
 
 // ---- 后端真实类型 ----
 export interface BackendUser {
@@ -17,6 +18,7 @@ export interface BackendRole {
   code: string
   name: string
   description: string | null
+  is_system?: boolean
   permissions: BackendPermission[]
 }
 
@@ -25,6 +27,14 @@ export interface BackendPermission {
   code: string
   name: string
   description: string | null
+  type?: 'menu' | 'button' | 'api'
+  parent_id?: number | null
+  path?: string | null
+  icon?: string | null
+  sort?: number
+  visible?: boolean
+  status?: boolean
+  legacy?: boolean
 }
 
 export interface PageResult<T> {
@@ -46,6 +56,14 @@ export const apiSystemService = {
 
   async createUser(data: { username: string; email: string; password: string }): Promise<BackendUser> {
     return apiClient.post('/users', data)
+  },
+
+  async updateUser(id: number, data: { username?: string; email?: string; is_active?: boolean; is_superuser?: boolean }): Promise<BackendUser> {
+    return apiClient.put(`/users/${id}`, data)
+  },
+
+  async resetUserPassword(id: number, newPassword: string): Promise<void> {
+    return apiClient.put(`/users/${id}/password`, { new_password: newPassword })
   },
 
   async deleteUser(id: number): Promise<void> {
@@ -90,6 +108,11 @@ export const apiSystemService = {
   },
 
   // ---- 权限 ----
+  /** 权限树；includeDisabled=true 时需要 system:permission:menu 权限 */
+  async getPermissionTree(includeDisabled = false): Promise<PermissionNode[]> {
+    return apiClient.get('/permissions/tree', { params: { include_disabled: includeDisabled } })
+  },
+
   async getPermissions(): Promise<BackendPermission[]> {
     return apiClient.get('/permissions/')
   },
@@ -102,7 +125,16 @@ export const apiSystemService = {
     return apiClient.post('/permissions', data)
   },
 
-  async updatePermission(id: number, data: { name?: string; description?: string }): Promise<BackendPermission> {
+  async updatePermission(id: number, data: {
+    name?: string
+    description?: string
+    status?: boolean
+    visible?: boolean
+    sort?: number
+    path?: string
+    icon?: string
+    parent_id?: number | null
+  }): Promise<BackendPermission> {
     return apiClient.put(`/permissions/${id}`, data)
   },
 

@@ -1,6 +1,14 @@
-import type { PaginatedResponse } from '../types/common';
 import type { User, Role, ApiKey, AuditLog, SystemAlert, SystemSettings } from '../types/system';
 import { mockUsers, mockRoles, mockApiKeys, mockAuditLogs, mockSystemAlerts, mockSystemSettings, mockPermissions } from './data/system';
+import { buildPermissionTree, getFlatPermissions, setMockPermissionStatus } from './data/permission';
+import type { PermissionNode } from '@/types/permission';
+
+interface MockPaginated<T> {
+  data: T[]
+  total: number
+  page: number
+  pageSize: number
+}
 
 export const mockSystemService = {
   // 用户管理
@@ -10,7 +18,7 @@ export const mockSystemService = {
     search?: string;
     role?: string;
     status?: string;
-  }): Promise<PaginatedResponse<User>> {
+  }): Promise<MockPaginated<User>> {
     let filtered = [...mockUsers];
 
     if (params?.search) {
@@ -60,7 +68,11 @@ export const mockSystemService = {
       role: data.role || 'viewer',
       status: 'active',
       department: data.department || '',
+      roleId: '',
+      roleName: '',
+      lastLoginAt: '',
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     return newUser;
   },
@@ -70,7 +82,14 @@ export const mockSystemService = {
     return { ...user, ...data };
   },
 
-  async deleteUser(id: string): Promise<void> {
+  async resetUserPassword(id: string, _newPassword: string): Promise<void> {
+    void _newPassword;
+    await this.getUser(id);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  },
+
+  async deleteUser(_id: string): Promise<void> {
+    void _id;
     await new Promise((resolve) => setTimeout(resolve, 500));
   },
 
@@ -79,7 +98,7 @@ export const mockSystemService = {
     return mockRoles;
   },
 
-  async getRolesPaged(params?: { page?: number; pageSize?: number; keyword?: string }): Promise<PaginatedResponse<Role>> {
+  async getRolesPaged(params?: { page?: number; pageSize?: number; keyword?: string }): Promise<MockPaginated<Role>> {
     let filtered = [...mockRoles];
     if (params?.keyword) {
       const kw = params.keyword.toLowerCase();
@@ -120,7 +139,8 @@ export const mockSystemService = {
     return { ...role, ...data, updatedAt: new Date().toISOString() };
   },
 
-  async deleteRole(id: string): Promise<void> {
+  async deleteRole(_id: string): Promise<void> {
+    void _id;
     await new Promise((resolve) => setTimeout(resolve, 500));
   },
 
@@ -129,7 +149,7 @@ export const mockSystemService = {
     page?: number;
     pageSize?: number;
     status?: string;
-  }): Promise<PaginatedResponse<ApiKey>> {
+  }): Promise<MockPaginated<ApiKey>> {
     let filtered = [...mockApiKeys];
 
     if (params?.status) {
@@ -155,7 +175,7 @@ export const mockSystemService = {
       name: data.name || '',
       key: `sk-${Math.random().toString(36).substring(2, 15)}`,
       status: 'active',
-      permissions: data.permissions || [],
+      permissions: data.permissions && !Array.isArray(data.permissions) ? data.permissions : 'all',
       rateLimit: data.rateLimit || 100,
       usageCount: 0,
       createdAt: new Date().toISOString(),
@@ -164,7 +184,8 @@ export const mockSystemService = {
     return newKey;
   },
 
-  async deleteApiKey(id: string): Promise<void> {
+  async deleteApiKey(_id: string): Promise<void> {
+    void _id;
     await new Promise((resolve) => setTimeout(resolve, 500));
   },
 
@@ -176,7 +197,7 @@ export const mockSystemService = {
     action?: string;
     startDate?: string;
     endDate?: string;
-  }): Promise<PaginatedResponse<AuditLog>> {
+  }): Promise<MockPaginated<AuditLog>> {
     let filtered = [...mockAuditLogs];
 
     if (params?.userId) {
@@ -218,11 +239,13 @@ export const mockSystemService = {
     return filtered;
   },
 
-  async acknowledgeAlert(id: string): Promise<void> {
+  async acknowledgeAlert(_id: string): Promise<void> {
+    void _id;
     await new Promise((resolve) => setTimeout(resolve, 500));
   },
 
-  async resolveAlert(id: string): Promise<void> {
+  async resolveAlert(_id: string): Promise<void> {
+    void _id;
     await new Promise((resolve) => setTimeout(resolve, 500));
   },
 
@@ -237,6 +260,10 @@ export const mockSystemService = {
   },
 
   // 权限管理
+  async getPermissionTree(includeDisabled = false): Promise<PermissionNode[]> {
+    return buildPermissionTree(includeDisabled);
+  },
+
   async getPermissions(): Promise<{ id: string; code: string; name: string; description: string | null }[]> {
     return mockPermissions;
   },
@@ -260,14 +287,22 @@ export const mockSystemService = {
     return { id: `perm-${Date.now()}`, code: data.code, name: data.name, description: data.description || null };
   },
 
-  async updatePermission(id: string, data: { name?: string; description?: string }) {
-    await new Promise(r => setTimeout(r, 300));
-    const perm = mockPermissions.find(p => p.id === id);
-    if (!perm) throw new Error('权限不存在');
-    return { ...perm, ...data };
+  async updatePermission(id: string, data: { name?: string; description?: string; status?: boolean }) {
+    await new Promise(r => setTimeout(r, 200));
+    const existing = getFlatPermissions().find(p => String(p.id) === String(id));
+    if (!existing) throw new Error('权限不存在');
+    if (typeof data.status === 'boolean') setMockPermissionStatus(existing.code, data.status);
+    return {
+      id: existing.id,
+      code: existing.code,
+      name: data.name ?? existing.name,
+      description: data.description ?? null,
+      status: data.status ?? existing.status,
+    };
   },
 
-  async deletePermission(id: string): Promise<void> {
+  async deletePermission(_id: string): Promise<void> {
+    void _id;
     await new Promise(r => setTimeout(r, 300));
   },
 };

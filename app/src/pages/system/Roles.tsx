@@ -13,6 +13,10 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import Pagination from '@/components/Pagination'
+import Permission from '@/components/Permission'
+import PermissionTreeSelect from '@/components/PermissionTreeSelect'
+import type { PermissionNode } from '@/types/permission'
+import { usePermission } from '@/contexts/PermissionContext'
 import { USE_MOCK } from '@/services/config'
 import { apiSystemService } from '@/services/api/system'
 import type { BackendRole, BackendPermission } from '@/services/api/system'
@@ -112,18 +116,16 @@ function RoleFormDialog({ open, role, onClose, onSaved }: {
 function AssignPermissionsDialog({ open, role, onClose, onSaved }: {
   open: boolean; role: RoleRow | null; onClose: () => void; onSaved: () => void
 }) {
-  const [allPerms, setAllPerms] = useState<BackendPermission[]>([])
+  const [tree, setTree] = useState<PermissionNode[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     if (!open || !role) return
-    apiSystemService.getPermissions().then(setAllPerms)
+    // 使用权限树接口：对 system:role:assign-permission 放行，避免只有分配权限时 403
+    apiSystemService.getPermissionTree(false).then(setTree)
     setSelectedIds(role.permissions.map(p => p.id))
   }, [open, role])
-
-  const toggle = (id: number) =>
-    setSelectedIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
 
   const handleSave = async () => {
     if (!role) return
@@ -139,14 +141,10 @@ function AssignPermissionsDialog({ open, role, onClose, onSaved }: {
         <CardHeader><CardTitle>分配权限 — {role?.name}</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-2 max-h-72 overflow-y-auto mb-4">
-            {allPerms.length === 0 && <p className="text-sm text-muted-foreground">暂无权限数据</p>}
-            {allPerms.map(p => (
-              <label key={p.id} className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p.id)} />
-                <span className="text-sm">{p.name}</span>
-                <span className="text-xs text-muted-foreground">({p.code})</span>
-              </label>
-            ))}
+            {tree.length === 0 && <p className="text-sm text-muted-foreground">暂无权限数据</p>}
+            {tree.length > 0 && (
+              <PermissionTreeSelect nodes={tree} selected={selectedIds} onChange={setSelectedIds} />
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} disabled={loading}>取消</Button>
@@ -160,11 +158,13 @@ function AssignPermissionsDialog({ open, role, onClose, onSaved }: {
 
 // ---- 主页面 ----
 export default function SystemRoles() {
+  const { isSuperuser } = usePermission()
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [errorMsg, setErrorMsg] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
   const [editRole, setEditRole] = useState<RoleRow | null>(null)
@@ -185,8 +185,9 @@ export default function SystemRoles() {
         setRoles(res.items.map(toRow))
         setTotal(res.total)
       }
-    } catch (err) { console.error(err) }
-    finally { setLoading(false) }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '角色列表加载失败')
+    } finally { setLoading(false) }
   }, [page, search])
 
   useEffect(() => { load() }, [load])
@@ -198,9 +199,10 @@ export default function SystemRoles() {
     try {
       if (USE_MOCK) await mockSystemService.deleteRole(String(deleteTarget.id))
       else await apiSystemService.deleteRole(deleteTarget.id as number)
-      load()
-    } catch (err) { console.error(err) }
-    finally { setDeleteOpen(false); setDeleteTarget(null) }
+      await load()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '删除角色失败')
+    } finally { setDeleteOpen(false); setDeleteTarget(null) }
   }
 
   return (
@@ -210,10 +212,18 @@ export default function SystemRoles() {
           <h1 className="text-3xl font-bold">角色管理</h1>
           <p className="text-muted-foreground mt-1">管理系统角色和权限分配</p>
         </div>
-        <Button onClick={() => { setEditRole(null); setFormOpen(true) }}>
-          <Plus className="h-4 w-4 mr-2" />创建角色
-        </Button>
+        <Permission code="system:role:create">
+          <Button onClick={() => { setEditRole(null); setFormOpen(true) }}>
+            <Plus className="h-4 w-4 mr-2" />创建角色
+          </Button>
+        </Permission>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
@@ -262,20 +272,27 @@ export default function SystemRoles() {
                   <TableCell>{r.permissions.length}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" title="编辑"
-                        onClick={() => { setEditRole(r); setFormOpen(true) }}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      {!USE_MOCK && (
-                        <Button variant="ghost" size="sm" title="分配权限"
-                          onClick={() => { setAssignRole(r); setAssignOpen(true) }}>
-                          分配权限
+                      <Permission code="system:role:update">
+                        <Button variant="ghost" size="sm" title="编辑"
+                          onClick={() => { setEditRole(r); setFormOpen(true) }}>
+                          <Edit className="h-4 w-4" />
                         </Button>
+                      </Permission>
+                      {!USE_MOCK && (isSuperuser || r.code !== 'admin') && (
+                        <Permission code="system:role:assign-permission">
+                          <Button variant="ghost" size="sm" title="分配权限"
+                            onClick={() => { setAssignRole(r); setAssignOpen(true) }}>
+                            分配权限
+                          </Button>
+                        </Permission>
                       )}
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(r); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      <Permission code="system:role:delete">
+                        <Button variant="ghost" size="sm" title="删除"
+                          disabled={r.code === 'admin'}
+                          onClick={() => { setDeleteTarget(r); setDeleteOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </Permission>
                     </div>
                   </TableCell>
                 </TableRow>

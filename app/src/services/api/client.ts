@@ -7,6 +7,25 @@ export const tokenStorage = {
   remove: () => localStorage.removeItem('access_token'),
 }
 
+/** 统一 API 错误：携带 HTTP 状态与业务 code，便于页面区分 401/403/业务错误 */
+export class ApiError extends Error {
+  status: number
+  code?: number
+
+  constructor(message: string, status: number, code?: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+function redirectToLogin(): void {
+  if (typeof window !== 'undefined') {
+    window.location.href = '/login'
+  }
+}
+
 class ApiClient {
   private baseUrl: string
 
@@ -22,16 +41,38 @@ class ApiClient {
   }
 
   private async handleResponse<T>(res: Response): Promise<T> {
+    // 401：清除 token 并跳转登录
     if (res.status === 401) {
       tokenStorage.remove()
-      window.location.href = '/login'
-      throw new Error('Unauthorized')
+      // 测试环境不做整页跳转，交由调用方断言
+      if (import.meta.env.MODE !== 'test') redirectToLogin()
+      throw new ApiError('未登录或 token 已过期', 401, 401)
     }
-    if (!res.ok) throw new Error(`API Error: ${res.status}`)
+    // 403：无权限，交由页面提示，不跳转
+    if (res.status === 403) {
+      let message = '无权限执行该操作'
+      try {
+        const body = await res.json()
+        if (body?.message) message = body.message
+      } catch {
+        // 忽略非 JSON 响应
+      }
+      throw new ApiError(message, 403, 403)
+    }
+    if (!res.ok) throw new ApiError(`API Error: ${res.status}`, res.status)
     const json = await res.json()
-    // 业务错误码
+    // 后端 BizException 可能以 HTTP 200 + code=401/403 返回，同样按认证/授权错误处理
+    if (json.code === 401) {
+      tokenStorage.remove()
+      if (import.meta.env.MODE !== 'test') redirectToLogin()
+      throw new ApiError(json.message || '未登录或 token 已过期', 401, 401)
+    }
+    if (json.code === 403) {
+      throw new ApiError(json.message || '无权限执行该操作', 403, 403)
+    }
+    // 其它业务错误码
     if (json.code !== undefined && json.code !== 200 && json.code !== 0) {
-      throw new Error(json.message || '请求失败')
+      throw new ApiError(json.message || '请求失败', res.status, json.code)
     }
     return json.data !== undefined ? json.data : json
   }

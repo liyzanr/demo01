@@ -72,3 +72,8 @@ export interface CommonIssue {
   percentage: number
   trend: 'up' | 'down' | 'stable'
 }
+
+/* 旧版 Mock 数据使用的宽松类型（与页面实际字段解耦） */
+export type UsageStats = Record<string, any>
+export type CostStats = Record<string, any>
+export type EvaluationStats = Record<string, any>

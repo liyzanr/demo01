@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Edit, Trash2, BookOpen } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
+import Permission from '@/components/Permission';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -81,9 +82,11 @@ export default function PromptList() {
           <h1 className="text-3xl font-bold">Prompt管理</h1>
           <p className="text-muted-foreground mt-1">管理和优化提示词模板</p>
         </div>
-        <Button onClick={() => navigate('/prompts/create')}>
-          <Plus className="h-4 w-4 mr-2" />创建Prompt
-        </Button>
+        <Permission code="prompt:create">
+          <Button onClick={() => navigate('/prompts/create')}>
+            <Plus className="h-4 w-4 mr-2" />创建Prompt
+          </Button>
+        </Permission>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">

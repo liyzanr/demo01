@@ -1,4 +1,4 @@
-import type { Conversation, ConversationTurn, TraceStep, PaginatedResponse } from '../types/common';
+import type { Conversation, ConversationTurn, TraceStep } from '../types/conversation';
 import { mockConversations, mockConversationTurns, mockTraceSteps } from './data/conversations';
 
 export const mockConversationService = {
@@ -12,7 +12,7 @@ export const mockConversationService = {
     status?: string;
     startDate?: string;
     endDate?: string;
-  }): Promise<PaginatedResponse<Conversation>> {
+  }): Promise<{ data: Conversation[]; total: number; page: number; pageSize: number }> {
     let filtered = [...mockConversations];
 
     if (params?.search) {
@@ -20,7 +20,7 @@ export const mockConversationService = {
       filtered = filtered.filter(
         (c) =>
           c.agentName.toLowerCase().includes(search) ||
-          c.userName.toLowerCase().includes(search)
+          (c.userName || '').toLowerCase().includes(search)
       );
     }
 
